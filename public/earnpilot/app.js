@@ -195,7 +195,7 @@
     const foundInDescription = terms.filter(function(term) { return desc.includes(term); }).length;
     score += Math.min(18, foundInDescription * 3);
     const all = (title + " " + tags + " " + category + " " + desc);
-    if (/freelance|freelancer|contractor|contract|part.time|temporary|project.based/.test(all)) score += 16;
+    if (/freelance|freelancer|contractor|contract\b|part.time|temporary|project.based/.test(all)) score += 16;
     else if (/full.time/.test(String(job.jobType || "").toLowerCase())) score -= 4;
     if (job.salary) score += 4;
     if (/senior|principal|lead |director|head of|10+ years|7+ years/.test(title + " " + desc.slice(0, 800))) score -= 15;
@@ -298,7 +298,7 @@
       const contractJobs = jobs.filter(isContract);
       if (contractJobs.length) jobs = contractJobs;
     }
-    if (hideSenior) jobs = jobs.filter(function(job) { return !/senior|principal|director|head of|lead/i.test(job.title); });
+    if (hideSenior) jobs = jobs.filter(function(job) { return !/senior|principal|director|head of|lead\b/i.test(job.title); });
     if (sort === "newest") jobs.sort(function(a, b) { return (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0); });
     else if (sort === "salary") jobs.sort(function(a, b) { return Number(Boolean(b.salary)) - Number(Boolean(a.salary)) || b.fit - a.fit; });
     else jobs.sort(function(a, b) { return b.fit - a.fit || (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0); });
@@ -313,10 +313,34 @@
     host.innerHTML = jobs.slice(0, 40).map(function(job) {
       const saved = state.leads.some(function(lead) { return lead.sourceUrl === job.url; });
       const fitClass = job.fit >= 65 ? "" : (job.fit >= 40 ? " medium" : " low");
-      const warning = job.warnings.length ? '<div class="job-warning">⚠ Check carefully: ' + escapeHtml(job.warnings.join(" · ")) + "</div>" : "";
-      const salary = job.salary ? '<span class="meta-pill salary">' + escapeHtml(job.salary) + "</span>" : "";
-      const desc = job.description ? '<p class="job-description">' + escapeHtml(job.description.slice(0, 230)) + (job.description.length > 230 ? "…" : "") + "</p>" : "";
-      return '<article class="job-card"><div class="job-main"><div class="job-title-line"><span class="job-title">' + escapeHtml(job.title) + '</span><span class="fit-chip' + fitClass + '">' + job.fit + ' FIT</span></div><div class="job-company">' + escapeHtml(job.company) + '</div><div class="job-meta"><span class="meta-pill">' + escapeHtml(job.source) + '</span><span class="meta-pill">' + escapeHtml(job.jobType || "Remote") + '</span><span class="meta-pill">' + escapeHtml(job.location) + '</span>' + salary + '<span class="meta-pill">Posted ' + escapeHtml(makeListingDate(job.published)) + "</span></div>" + desc + warning + '<div class="job-source">Source: <a href="' + escapeHtml(job.source === "Remotive" ? "https://remotive.com" : "https://remoteok.com") + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(job.source) + "</a> · Fit score measures keyword relevance only.</div></div><div class="job-actions"><a class="open-job" href="" + escapeHtml(job.url) + '" target="_blank" rel="noopener noreferrer">Open listing ↗</a><button class="save-job' + (saved ? " saved" : "") + '" type="button" data-save-job="' + escapeHtml(job.id) + '"' + (saved ? " disabled" : "") + ">" + (saved ? "Saved ✓" : "Save to pipeline +") + "</button></div></article>";
+      const warning = job.warnings.length
+        ? '<div class="job-warning">⚠ Check carefully: ' + escapeHtml(job.warnings.join(" · ")) + '</div>'
+        : "";
+      const salary = job.salary ? '<span class="meta-pill salary">' + escapeHtml(job.salary) + '</span>' : "";
+      const desc = job.description
+        ? '<p class="job-description">' + escapeHtml(job.description.slice(0, 230)) + (job.description.length > 230 ? "…" : "") + '</p>'
+        : "";
+      const sourceUrl = job.source === "Remotive" ? "https://remotive.com" : "https://remoteok.com";
+
+      return '<article class="job-card">' +
+        '<div class="job-main">' +
+          '<div class="job-title-line"><span class="job-title">' + escapeHtml(job.title) + '</span><span class="fit-chip' + fitClass + '">' + job.fit + ' FIT</span></div>' +
+          '<div class="job-company">' + escapeHtml(job.company) + '</div>' +
+          '<div class="job-meta">' +
+            '<span class="meta-pill">' + escapeHtml(job.source) + '</span>' +
+            '<span class="meta-pill">' + escapeHtml(job.jobType || "Remote") + '</span>' +
+            '<span class="meta-pill">' + escapeHtml(job.location) + '</span>' +
+            salary +
+            '<span class="meta-pill">Posted ' + escapeHtml(makeListingDate(job.published)) + '</span>' +
+          '</div>' +
+          desc + warning +
+          '<div class="job-source">Source: <a href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(job.source) + '</a> · Fit score measures keyword relevance only.</div>' +
+        '</div>' +
+        '<div class="job-actions">' +
+          '<a class="open-job" href="' + escapeHtml(job.url) + '" target="_blank" rel="noopener noreferrer">Open listing ↗</a>' +
+          '<button class="save-job' + (saved ? " saved" : "") + '" type="button" data-save-job="' + escapeHtml(job.id) + '"' + (saved ? " disabled" : "") + '>' + (saved ? "Saved ✓" : "Save to pipeline +") + '</button>' +
+        '</div>' +
+      '</article>';
     }).join("");
   }
 
