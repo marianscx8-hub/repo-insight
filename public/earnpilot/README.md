@@ -1,62 +1,65 @@
-# EarnPilot V2
+# EarnPilot V3
 
-EarnPilot is a browser-based micro-income workspace. It is designed to help a person find and evaluate remote work, make a clear service offer, and track the path from prospect to payment.
+EarnPilot is a browser-based client-acquisition and micro-income workspace. It helps a solo freelancer find potential clients, prepare tailored messages, manage follow-ups, and track sales through confirmed payment.
 
-## V2 features
+## V3 client acquisition features
 
-- **Live public opportunity scout**: fetches public listings from the Remotive and Remote OK feeds when the app opens or the user scans.
-- **Relevance ranking**: scores title, tags, category, description, contract/freelance signals, salary data, and publication recency against a selected creative-work focus.
-- **Filters and sorting**: focus on video editing, design, content, or all creative work; add keywords; prioritize contract/freelance listings; hide senior roles; sort by fit, date, or salary metadata.
-- **Source links and attribution**: every result links to the original listing and identifies the provider.
-- **Basic risk signals**: flags language about upfront fees, payment/crypto, sensitive details, off-platform contact, and unusual application instructions. This is a heuristic, not a fraud-detection or employer-verification service.
-- **Daily action queue**: a local checklist for reviewing opportunities, saving prospects, sending tailored applications, and creating portfolio proof. It resets on the device's local calendar date.
-- **Offer builder**: creates an editable starter message for video, design, or content services.
-- **Lead pipeline**: save public listings or enter a prospect manually; update status through Saved, Contacted, Replied, Interview, Won, and Lost.
-- **Income / expense ledger**: tracks received revenue and recorded expenses, with a $15 total starting-budget limit for expenses.
-- **Local persistence and export**: stores records and cached feed data in browser localStorage and allows JSON backup export.
+- **Prospect discovery shortcuts**: builds Google Maps, Instagram, LinkedIn, and Reddit searches for a selected business niche and optional location. These are public search links, not verified customer records or scraped leads.
+- **Personalized outreach sequence**: creates a first message and two polite follow-ups using a specific observation entered by the user. The user must review and send each message manually.
+- **Lead profile details**: records a prospect's website/profile URL, service, quote, notes, and next follow-up date.
+- **Follow-up queue**: highlights due and upcoming follow-ups when the app is open. Clearing a reminder does not send anything.
+- **Sales pipeline**: stages include Saved, Contacted, Replied, Interview, Won, and Lost.
+- **Confirmed payment tracking**: a Won lead exposes a Record payment action. It asks for the actual received amount and an explicit confirmation before adding revenue to the ledger. A won deal is not treated as paid until then.
+- **V2 opportunity scout**: reads Remotive and Remote OK public feeds, ranks roles by keyword relevance, applies filters, and links to original listings.
+- **Offer builder and daily checklist**: helps scope a small service and plan daily actions.
+- **Budget protection tracker**: blocks recorded expenses above the remaining $15 starting budget.
+- **Local persistence and export**: leads, notes, stages, reminders, income, and expenses remain in this browser profile. Export JSON to back up or move the records.
 
 ## Run locally
 
 Requirements: Node.js 20+ and npm.
 
-```bash
+~~~bash
 npm install
 npm run dev
-```
+~~~
 
-Open the local URL printed by Vite and navigate to `/earnpilot/`.
+Open the Vite local URL and navigate to `/earnpilot/`.
 
 Build and preview:
 
-```bash
+~~~bash
 npm run build
 npm run preview
-```
+~~~
 
-The static app is located in `public/earnpilot/` and is copied into the production build as `earnpilot/`.
+The static application is in `public/earnpilot/` and is copied into the production build as `earnpilot/`.
 
-## Public feed behavior and attribution
+## What remains manual
 
-- Remotive: `https://remotive.com/api/remote-jobs?limit=100`. Remotive's public terms require attribution and links back to original listings; they say public feed listings may be delayed by 24 hours and advise no more than four API calls per day. EarnPilot caches results and limits the browser to three scans per local day.
-- Remote OK: `https://remoteok.com/api`. Remote OK asks API users to credit the source and link to each original job post. EarnPilot does not use the Remote OK logo.
-- The app calls the feeds from the user's browser. If the provider, network, or browser CORS policy blocks a feed, use the direct search links or retry later.
-- Providers control their own listings, eligibility, salary details, publication times, and availability. A result is not a verified vacancy, client, or offer.
+- Prospect searches open public search pages. EarnPilot does not scrape sites or infer that a business needs your service.
+- The user must verify each prospect, comply with applicable platform rules, and use an appropriate contact channel.
+- EarnPilot drafts messages but never sends emails, DMs, proposals, or follow-ups.
+- Follow-ups are in-app reminders. There are no background notifications or scheduled messages.
+- A Won stage records a sale outcome; revenue is recorded only when the user explicitly confirms receipt of money.
+- EarnPilot does not negotiate, invoice, process payments, access accounts, connect to a Visa/Mastercard, or use a bank/card.
+- It does not guarantee customers or earnings. A quote, job listing, or lead is not a payment.
 
-## Important limitations
+## Public feed sources
 
-- EarnPilot does **not** guarantee income, apply to jobs, contact employers, negotiate, or receive payments.
-- The fit score is keyword relevance only, not probability of getting hired or a safety rating.
-- The risk flags are simple phrase checks. They can miss scams and can flag legitimate listings.
-- Job descriptions are untrusted third-party text. Review the original posting and never follow embedded requests for money, identity documents, passwords, card details, one-time codes, or wallet recovery phrases.
-- The app does not connect to Visa/Mastercard, bank accounts, trading accounts, cryptocurrency wallets, or payment processors.
-- The $15 limit is a local tracker rule, not a bank-level spending block. EarnPilot cannot prevent a payment made outside the app.
-- Records are stored only in the browser profile. Export a JSON backup before clearing browser data or moving to another device.
+- Remotive API: `https://remotive.com/api/remote-jobs?limit=100`. Remotive says listings may be delayed by 24 hours and requests attribution and links to original postings; the app caches results and limits scans to three per local day.
+- Remote OK feed: `https://remoteok.com/api`. The app links back to original posts and credits the feed.
+- API/network/CORS availability varies by the user's browser and the providers. If a feed cannot be reached, use the source search shortcuts.
+
+## Privacy and safety
+
+- No backend stores prospect or ledger data. Records stay in browser localStorage until cleared.
+- The browser makes read-only requests to public job feeds. Prospect searches open third-party websites.
+- Never enter card numbers, CVV, banking passwords, one-time codes, crypto wallet keys, or recovery phrases.
+- Never pay an upfront fee to get a job or unlock an interview. Scam phrase checks are limited heuristics and do not certify a listing or prospect as legitimate.
+- The $15 budget limit is a local record-keeping guard, not a bank-level block. It cannot prevent an external payment.
 
 ## Sources
 
-- Remotive API documentation and terms: https://github.com/remotive-com/remote-jobs-api
-- Remote OK feed and terms: https://remoteok.com/faq
-
-## Privacy
-
-EarnPilot does not send leads or transactions to a backend. The browser makes read-only requests to the two public job feeds. It does not collect payment information or application credentials.
+- Remotive API: https://github.com/remotive-com/remote-jobs-api
+- Remote OK API: https://remoteok.com/faq
