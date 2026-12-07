@@ -400,6 +400,7 @@
         ? '<p class="job-description">' + escapeHtml(job.description.slice(0, 230)) + (job.description.length > 230 ? "…" : "") + '</p>'
         : "";
       const sourceUrl = job.source === "Remotive" ? "https://remotive.com" : "https://remoteok.com";
+      const listingUrl = safeHttpUrl(job.url) || sourceUrl;
 
       return '<article class="job-card">' +
         '<div class="job-main">' +
@@ -416,7 +417,7 @@
           '<div class="job-source">Source: <a href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(job.source) + '</a> · Fit score measures keyword relevance only.</div>' +
         '</div>' +
         '<div class="job-actions">' +
-          '<a class="open-job" href="' + escapeHtml(job.url) + '" target="_blank" rel="noopener noreferrer">Open listing ↗</a>' +
+          '<a class="open-job" href="' + escapeHtml(listingUrl) + '" target="_blank" rel="noopener noreferrer">Open listing ↗</a>' +
           '<button class="save-job' + (saved ? " saved" : "") + '" type="button" data-save-job="' + escapeHtml(job.id) + '"' + (saved ? " disabled" : "") + '>' + (saved ? "Saved ✓" : "Save to pipeline +") + '</button>' +
         '</div>' +
       '</article>';
