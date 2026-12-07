@@ -134,14 +134,17 @@
     document.getElementById("budget-fill").style.width = Math.min(100, t.expenses / STARTING_CAPITAL * 100) + "%";
     document.getElementById("lead-count").textContent = state.leads.length + (state.leads.length === 1 ? " LEAD" : " LEADS");
     renderLeads();
+    renderOutreachSelect();
+    renderFollowUps();
     renderActivity();
     renderDailyTasks();
   }
 
+
   function renderLeads() {
     const host = document.getElementById("lead-list");
     if (!state.leads.length) {
-      host.innerHTML = '<div class="empty-state">Save a listing or add a prospect to start your pipeline.</div>';
+      host.innerHTML = '<div class="empty-state">Save a listing or add a real prospect to start your pipeline.</div>';
       return;
     }
     const statuses = ["Saved", "Contacted", "Replied", "Interview", "Won", "Lost"];
@@ -149,9 +152,85 @@
       const options = statuses.map(function(status) {
         return '<option value="' + status + '"' + (lead.stage === status ? " selected" : "") + ">" + status + "</option>";
       }).join("");
-      return '<div class="lead-item"><div><div class="lead-name">' + escapeHtml(lead.name) + '</div><div class="lead-service">' + escapeHtml(lead.service) + (lead.source ? " · " + escapeHtml(lead.source) : "") + '</div></div><div class="lead-right">' +
-        '<span class="lead-price">' + (lead.quote > 0 ? money(lead.quote) : "—") + '</span><select class="lead-status" data-lead-status="' + escapeHtml(lead.id) + '" aria-label="Update lead status">' + options + '</select><button class="lead-delete" type="button" data-delete-lead="' + escapeHtml(lead.id) + '" aria-label="Delete lead">×</button></div></div>';
+      const url = safeHttpUrl(lead.website || lead.sourceUrl);
+      const due = lead.followUpDate ? '<span class="lead-due">Follow up ' + escapeHtml(formatDate(lead.followUpDate)) + "</span>" : "";
+      const link = url ? '<a class="lead-site" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open profile ↗</a>' : "";
+      const paid = lead.paid ? '<span class="paid-mark">PAID ✓</span>' : "";
+      const payButton = lead.stage === "Won" && !lead.paid ? '<button class="lead-action paid-action" type="button" data-record-paid="' + escapeHtml(lead.id) + '">Record payment</button>' : "";
+      return '<div class="lead-item v3-lead-item"><div class="lead-detail"><div class="lead-name">' + escapeHtml(lead.name) + '</div><div class="lead-service">' + escapeHtml(lead.service) + (lead.source ? " · " + escapeHtml(lead.source) : "") + '</div><div class="lead-extras">' + due + link + paid + '</div></div><div class="lead-right"><span class="lead-price">' + (Number(lead.quote || 0) > 0 ? money(lead.quote) : "—") + '</span><select class="lead-status" data-lead-status="' + escapeHtml(lead.id) + '" aria-label="Update lead status">' + options + '</select><button class="lead-action draft-action" type="button" data-draft-lead="' + escapeHtml(lead.id) + '">Draft</button>' + payButton + '<button class="lead-delete" type="button" data-delete-lead="' + escapeHtml(lead.id) + '" aria-label="Delete lead">×</button></div></div>';
     }).join("");
+  }
+
+
+  function safeHttpUrl(value) {
+    try { const url = new URL(String(value || "")); return url.protocol === "http:" || url.protocol === "https:" ? url.href : ""; }
+    catch (error) { return ""; }
+  }
+
+  function formatDate(value) {
+    const d = new Date(String(value || "") + "T12:00:00");
+    return Number.isNaN(d.getTime()) ? "date not set" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  function renderOutreachSelect() {
+    const select = document.getElementById("outreach-lead");
+    if (!select) return;
+    const previous = select.value;
+    if (!state.leads.length) { select.innerHTML = '<option value="">Add a prospect first</option>'; return; }
+    select.innerHTML = '<option value="">Choose a prospect…</option>' + state.leads.slice().reverse().map(function(lead) {
+      return '<option value="' + escapeHtml(lead.id) + '">' + escapeHtml(lead.name + " — " + lead.service) + '</option>';
+    }).join("");
+    if (state.leads.some(function(lead) { return lead.id === previous; })) select.value = previous;
+  }
+
+  function renderFollowUps() {
+    const host = document.getElementById("followup-list");
+    if (!host) return;
+    const today = todayKey();
+    const active = state.leads.filter(function(lead) { return lead.followUpDate && lead.stage !== "Won" && lead.stage !== "Lost"; })
+      .sort(function(a, b) { return String(a.followUpDate).localeCompare(String(b.followUpDate)); });
+    const due = active.filter(function(lead) { return lead.followUpDate <= today; });
+    document.getElementById("followup-count").textContent = due.length + " DUE";
+    if (!active.length) { host.innerHTML = '<div class="empty-state">No follow-ups scheduled. Add a date to a prospect to create a reminder.</div>'; return; }
+    host.innerHTML = active.map(function(lead) {
+      const isDue = lead.followUpDate <= today;
+      return '<div class="followup-item' + (isDue ? " is-due" : "") + '"><div class="followup-date"><strong>' + escapeHtml(formatDate(lead.followUpDate)) + '</strong><small>' + (isDue ? "DUE NOW" : "UPCOMING") + '</small></div><div class="followup-client"><strong>' + escapeHtml(lead.name) + '</strong><small>' + escapeHtml(lead.service) + '</small></div><div class="followup-actions"><button class="lead-action draft-action" type="button" data-follow-draft="' + escapeHtml(lead.id) + '">Prepare follow-up</button><button class="lead-action" type="button" data-follow-done="' + escapeHtml(lead.id) + '">Done</button></div></div>';
+    }).join("");
+  }
+
+  function createOutreachSequence(lead, observation, service, quote) {
+    const offer = service === "video" ? "short-form video edits with captions and strong opening hooks" : service === "design" ? "social graphics or thumbnails matched to your brand" : "captions and weekly content ideas";
+    const detail = observation.trim().replace(/[.!?]+$/, "");
+    return [
+      { label: "1 · First contact", timing: "Send only after checking this is an appropriate public business contact.", message: "Hi " + lead.name + "! I noticed " + detail.charAt(0).toLowerCase() + detail.slice(1) + ". I help businesses create " + offer + ". Would it be useful if I shared a relevant sample and a simple plan? My starting quote for this package is $" + quote.toFixed(2) + "." },
+      { label: "2 · Gentle follow-up", timing: "Suggested after 3–4 business days, only if no reply.", message: "Hi " + lead.name + ", just following up on my note about " + detail + ". I can share a short example of how I would approach " + offer + ". No pressure either way." },
+      { label: "3 · Final follow-up", timing: "Suggested once more after another 5–7 days, then stop.", message: "Hi " + lead.name + ", one last follow-up from me. If improving your content is a priority, I would be happy to discuss a clearly scoped first project. If the timing is not right, no worries." }
+    ];
+  }
+
+  function renderOutreachSequence(sequence) {
+    const host = document.getElementById("outreach-output");
+    host.innerHTML = sequence.map(function(item, index) {
+      return '<div class="sequence-card"><div class="sequence-head"><strong>' + escapeHtml(item.label) + '</strong><span>' + (index === 0 ? "INTRO" : "FOLLOW-UP") + '</span></div><p class="sequence-timing">' + escapeHtml(item.timing) + '</p><div class="sequence-message">' + escapeHtml(item.message) + '</div><button class="copy-button" type="button" data-copy-sequence="' + index + '">Copy message ↗</button></div>';
+    }).join("");
+    host.dataset.messages = JSON.stringify(sequence);
+  }
+
+  function addPaymentForLead(lead) {
+    if (!lead || lead.paid || lead.stage !== "Won") return;
+    const proposed = Number(lead.quote || 0);
+    const raw = window.prompt("Enter the amount actually received from " + lead.name + " (USD).", proposed > 0 ? proposed.toFixed(2) : "");
+    if (raw === null) return;
+    const amount = Number(raw);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) { showToast("Enter a valid received payment amount."); return; }
+    if (!window.confirm("Confirm you have actually received " + money(amount) + " from " + lead.name + "?")) return;
+    state.transactions.push({ id: makeId(), kind: "income", note: "Payment received — " + lead.name, amount: Number(amount.toFixed(2)), date: new Date().toISOString(), leadId: lead.id });
+    lead.paid = true;
+    lead.paidAmount = Number(amount.toFixed(2));
+    lead.paidDate = new Date().toISOString();
+    saveState();
+    updateDashboard();
+    showToast("Confirmed payment added to your income log.");
   }
 
   function renderActivity() {
@@ -468,7 +547,7 @@
     if (state.leads.some(function(lead) { return lead.sourceUrl === job.url; })) { showToast("This listing is already saved."); return; }
     state.leads.push({
       id: makeId(), name: job.company, service: job.title, quote: 0, stage: "Saved",
-      source: job.source, sourceUrl: job.url, createdAt: new Date().toISOString()
+      source: job.source, sourceUrl: job.url, website: job.url, note: "", followUpDate: "", paid: false, createdAt: new Date().toISOString()
     });
     saveState();
     updateDashboard();
@@ -522,24 +601,103 @@
 
   document.getElementById("build-offer").addEventListener("click", buildOffer);
 
+  document.getElementById("generate-outreach").addEventListener("click", function() {
+    const lead = state.leads.find(function(item) { return item.id === document.getElementById("outreach-lead").value; });
+    const observation = document.getElementById("outreach-observation").value.trim();
+    const service = document.getElementById("outreach-service").value;
+    const quote = Number(document.getElementById("outreach-quote").value);
+    if (!lead) { showToast("Choose a prospect first."); return; }
+    if (observation.length < 12) { showToast("Add a specific, accurate observation about this prospect."); return; }
+    if (!Number.isFinite(quote) || quote < 5 || quote > 500) { showToast("Choose a quote between $5 and $500."); return; }
+    lead.note = observation; lead.quote = quote; lead.offerType = service;
+    saveState(); updateDashboard(); document.getElementById("outreach-lead").value = lead.id;
+    renderOutreachSequence(createOutreachSequence(lead, observation, service, quote));
+    showToast("Three editable drafts prepared. Nothing was sent.");
+  });
+
+  document.getElementById("outreach-output").addEventListener("click", function(event) {
+    const button = event.target.closest("[data-copy-sequence]");
+    if (!button) return;
+    const sequence = JSON.parse(document.getElementById("outreach-output").dataset.messages || "[]");
+    const item = sequence[Number(button.dataset.copySequence)];
+    if (!item) return;
+    try {
+      navigator.clipboard.writeText(item.message).then(function() { showToast("Message copied. Review it before sending."); }).catch(function() { showToast("Clipboard unavailable. Select and copy the message."); });
+    } catch (error) { showToast("Clipboard unavailable. Select and copy the message."); }
+  });
+
+  document.getElementById("followup-list").addEventListener("click", function(event) {
+    const draft = event.target.closest("[data-follow-draft]");
+    const done = event.target.closest("[data-follow-done]");
+    if (draft) {
+      const lead = state.leads.find(function(item) { return item.id === draft.dataset.followDraft; });
+      if (!lead) return;
+      document.getElementById("outreach-lead").value = lead.id;
+      document.getElementById("outreach-observation").value = lead.note || ("I wanted to follow up on the idea I shared about " + lead.service + ".");
+      document.getElementById("outreach-service").value = lead.offerType || "video";
+      document.getElementById("outreach-quote").value = Number(lead.quote || 15);
+      document.getElementById("outreach").scrollIntoView({ behavior: "smooth", block: "center" });
+      showToast("Review the observation, then prepare a follow-up draft.");
+      return;
+    }
+    if (done) {
+      const lead = state.leads.find(function(item) { return item.id === done.dataset.followDone; });
+      if (!lead) return;
+      lead.followUpDate = "";
+      saveState(); updateDashboard(); showToast("Follow-up reminder cleared.");
+    }
+  });
+
+  function updateProspectSearchLinks() {
+    const niche = document.getElementById("prospect-niche").value;
+    const location = document.getElementById("prospect-location").value.trim();
+    const place = location ? " " + location : "";
+    const q = encodeURIComponent(niche + place);
+    const ig = encodeURIComponent("site:instagram.com " + niche + place);
+    const li = encodeURIComponent("site:linkedin.com/company " + niche + place);
+    const rd = encodeURIComponent("site:reddit.com " + niche + " looking for editor OR designer OR social media");
+    document.getElementById("maps-prospect-link").href = "https://www.google.com/maps/search/" + q;
+    document.getElementById("instagram-prospect-link").href = "https://www.google.com/search?q=" + ig;
+    document.getElementById("linkedin-prospect-link").href = "https://www.google.com/search?q=" + li;
+    document.getElementById("reddit-prospect-link").href = "https://www.google.com/search?q=" + rd;
+  }
+
+  ["prospect-niche", "prospect-location"].forEach(function(id) {
+    document.getElementById(id).addEventListener("input", updateProspectSearchLinks);
+    document.getElementById(id).addEventListener("change", updateProspectSearchLinks);
+  });
+
+
   document.getElementById("lead-form").addEventListener("submit", function(event) {
     event.preventDefault();
     const name = document.getElementById("lead-name").value.trim();
     const service = document.getElementById("lead-service").value.trim();
     const quote = Number(document.getElementById("lead-price").value);
+    const website = document.getElementById("lead-url").value.trim();
+    const note = document.getElementById("lead-note").value.trim();
+    const followUpDate = document.getElementById("lead-followup").value;
     if (!name || !service || !Number.isFinite(quote) || quote < 0) { showToast("Enter a valid client, service, and quote."); return; }
-    state.leads.push({ id: makeId(), name: name, service: service, quote: quote, stage: "Saved", source: "Manual", sourceUrl: "", createdAt: new Date().toISOString() });
+    if (website && !safeHttpUrl(website)) { showToast("Use a valid http:// or https:// website link."); return; }
+    state.leads.push({ id: makeId(), name: name, service: service, quote: quote, stage: "Saved", source: "Manual", sourceUrl: "", website: website, note: note, followUpDate: followUpDate, paid: false, createdAt: new Date().toISOString() });
     saveState();
     updateDashboard();
     event.target.reset();
-    showToast("Lead saved.");
+    showToast("Prospect saved to your pipeline.");
   });
 
   document.getElementById("lead-list").addEventListener("click", function(event) {
-    const button = event.target.closest("[data-delete-lead]");
+    const button = event.target.closest("[data-delete-lead], [data-draft-lead], [data-record-paid]");
     if (!button) return;
-    state.leads = state.leads.filter(function(lead) { return lead.id !== button.dataset.deleteLead; });
-    saveState(); updateDashboard(); showToast("Lead removed.");
+    if (button.dataset.deleteLead) {
+      state.leads = state.leads.filter(function(lead) { return lead.id !== button.dataset.deleteLead; });
+      saveState(); updateDashboard(); showToast("Lead removed."); return;
+    }
+    if (button.dataset.draftLead) {
+      document.getElementById("outreach-lead").value = button.dataset.draftLead;
+      document.getElementById("outreach").scrollIntoView({ behavior: "smooth", block: "center" });
+      showToast("Prospect selected. Add a real observation to prepare messages."); return;
+    }
+    if (button.dataset.recordPaid) addPaymentForLead(state.leads.find(function(lead) { return lead.id === button.dataset.recordPaid; }));
   });
 
   document.getElementById("lead-list").addEventListener("change", function(event) {
@@ -548,8 +706,8 @@
     const lead = state.leads.find(function(item) { return item.id === select.dataset.leadStatus; });
     if (!lead) return;
     lead.stage = select.value;
-    saveState();
-    showToast("Pipeline updated.");
+    saveState(); updateDashboard();
+    showToast(lead.stage === "Won" ? "Deal marked won. Log payment after receipt." : "Pipeline updated.");
   });
 
   document.getElementById("income-form").addEventListener("submit", function(event) {
@@ -587,6 +745,7 @@
   });
 
   ensureDailyState();
+  updateProspectSearchLinks();
   updateDashboard();
   if (feedCache.jobs.length && Date.now() - feedCache.fetchedAt < MAX_CACHE_AGE) {
     currentJobs = feedCache.jobs;
